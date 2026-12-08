@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de la elipse</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f5f6f8; color: #1d2733; }
+  main { max-width: 1000px; margin: auto; padding: 16px; display: flex; flex-wrap: wrap; gap: 16px; }
+  h1 { width: 100%; margin: 0; font-size: 24px; }
+  .caja { background: #fff; border-radius: 12px; padding: 16px; box-sizing: border-box; }
+  #panel { flex: 1 1 300px; }
+  #lienzo { flex: 2 1 420px; }
+  svg { width: 100%; height: auto; display: block; }
+  label { display: block; margin-bottom: 12px; }
+  input[type=range], select { width: 100%; }
+  button { padding: 8px 10px; margin: 0 4px 8px 0; cursor: pointer; }
+  #ecuacion { display: flex; align-items: center; justify-content: center; gap: 10px; font: 22px Georgia, serif; margin: 12px 0; }
+  .f { display: inline-flex; flex-direction: column; align-items: center; }
+  .f span { padding: 0 8px; }
+  .f span + span { border-top: 2px solid #1d2733; }
+  #datos { line-height: 1.7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Simulador de la elipse</h1>
+  <div class="caja" id="panel">
+    <label>a (semieje mayor): <b id="va"></b><input type="range" id="a" min="1" max="10" step="0.5" value="5"></label>
+    <label>b (semieje menor): <b id="vb"></b><input type="range" id="b" min="0.5" max="10" step="0.5" value="3"></label>
+    <label>h (centro en x): <b id="vh"></b><input type="range" id="h" min="-5" max="5" step="0.5" value="2"></label>
+    <label>k (centro en y): <b id="vk"></b><input type="range" id="k" min="-5" max="5" step="0.5" value="1"></label>
+    <label>Eje mayor
+      <select id="o"><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option></select>
+    </label>
+    <button data-v="8,3,2,1">Experimento 1: tamaño</button>
+    <button data-v="5,3,-3,-2">Experimento 2: posición</button>
+    <button data-v="5,3,2,1">Reiniciar</button>
+  </div>
+  <div class="caja" id="lienzo">
+    <div id="ecuacion"></div>
+    <svg id="g" viewBox="-16 -16 32 32" role="img" aria-label="Gráfica de la elipse"></svg>
+    <div id="datos"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const n = v => String(Math.round(v * 100) / 100).replace("-", "−");
+const termino = (v, h) => h === 0 ? v + "²" : `(${v} ${h > 0 ? "−" : "+"} ${Math.abs(h)})²`;
+
+function dibujar() {
+  let a = +$("a").value, b = +$("b").value;
+  const h = +$("h").value, k = +$("k").value, horizontal = $("o").value === "horizontal";
+  if (b > a) { b = a; $("b").value = a; }
+  const c = Math.sqrt(a * a - b * b);
+  for (const [id, v] of [["va", a], ["vb", b], ["vh", h], ["vk", k]]) $(id).textContent = n(v);
+
+  const rx = horizontal ? a : b, ry = horizontal ? b : a;
+  const eje = d => horizontal ? [h + d, k] : [h, k + d];
+  const otro = d => horizontal ? [h, k + d] : [h + d, k];
+  const linea = (p, q, color, w) => `<line x1="${p[0]}" y1="${-p[1]}" x2="${q[0]}" y2="${-q[1]}" stroke="${color}" stroke-width="${w}"/>`;
+  const punto = (p, color) => `<circle cx="${p[0]}" cy="${-p[1]}" r="0.3" fill="${color}"/>`;
+
+  let s = "";
+  for (let i = -16; i <= 16; i++) s += linea([i, -16], [i, 16], "#e3e6ea", 0.05) + linea([-16, i], [16, i], "#e3e6ea", 0.05);
+  s += linea([-16, 0], [16, 0], "#8a929c", 0.1) + linea([0, -16], [0, 16], "#8a929c", 0.1);
+  for (let i = -15; i <= 15; i += 5) if (i) s += `<text x="${i}" y="1" font-size="0.8" text-anchor="middle">${i}</text><text x="-0.3" y="${-i + 0.3}" font-size="0.8" text-anchor="end">${i}</text>`;
+  s += `<ellipse cx="${h}" cy="${-k}" rx="${rx}" ry="${ry}" fill="none" stroke="#2563eb" stroke-width="0.2"/>`;
+  s += linea([h, k], eje(a), "#dc2626", 0.18) + linea([h, k], otro(b), "#16a34a", 0.18);
+  s += punto([h, k], "#111") + punto(eje(c), "#dc2626") + punto(eje(-c), "#dc2626");
+  s += punto(eje(a), "#7c3aed") + punto(eje(-a), "#7c3aed") + punto(otro(b), "#d97706") + punto(otro(-b), "#d97706");
+  $("g").innerHTML = s;
+
+  const fr = (num, den) => `<span class="f"><span>${num}</span><span>${n(den)}</span></span>`;
+  $("ecuacion").innerHTML = fr(termino("x", h), rx * rx) + "+" + fr(termino("y", k), ry * ry) + "= 1";
+
+  const par = p => `(${n(p[0])}, ${n(p[1])})`;
+  $("datos").innerHTML =
+    `<b>Centro:</b> ${par([h, k])}<br>` +
+    `<b style="color:#dc2626">Focos:</b> ${par(eje(-c))} y ${par(eje(c))}<br>` +
+    `<b style="color:#7c3aed">Vértices:</b> ${par(eje(-a))} y ${par(eje(a))}<br>` +
+    `<b style="color:#d97706">Covértices:</b> ${par(otro(-b))} y ${par(otro(b))}<br>` +
+    `<b>c:</b> ${n(c)} &nbsp; <b>Excentricidad:</b> ${n(c / a)}<br>` +
+    `Línea roja = a, línea verde = b.` + (a === b ? " Como a = b, es una circunferencia." : "");
+}
+
+document.querySelectorAll("input, select").forEach(e => e.addEventListener("input", dibujar));
+document.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => {
+  [$("a").value, $("b").value, $("h").value, $("k").value] = btn.dataset.v.split(",");
+  $("o").value = "horizontal";
+  dibujar();
+}));
+dibujar();
+</script>
+</body>
+</html>
